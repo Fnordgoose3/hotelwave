@@ -1,9 +1,10 @@
 <?php
-// db.php - conexão PDO (configure com suas credenciais)
-$host = getenv('DB_HOST') ?: '127.0.0.1';
-$db   = getenv('DB_NAME') ?: 'hotelwave';
-$user = getenv('DB_USER') ?: 'root';
-$pass = getenv('DB_PASS') ?: '';
+// db.php - conexão PDO para HotelWave
+
+$host = '127.0.0.1';
+$db   = 'hotelwave';
+$user = 'hotelwave';           // usuário que criamos no MySQL
+$pass = 'SenhaFortinha123!';   // MESMA senha usada no CREATE USER
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host={$host};dbname={$db};charset={$charset}";
@@ -12,11 +13,11 @@ $options = [
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     PDO::ATTR_EMULATE_PREPARES   => false,
 ];
+
 try {
-     $pdo = new PDO($dsn, $user, $pass, $options);
+    $pdo = new PDO($dsn, $user, $pass, $options);
 } catch (PDOException $e) {
-     http_response_code(500);
-     echo json_encode(['error' => 'DB connection failed: ' . $e->getMessage()]);
-     exit;
+    http_response_code(500);
+    echo json_encode(['error' => 'DB connection failed: ' . $e->getMessage()]);
+    exit;
 }
-?>
