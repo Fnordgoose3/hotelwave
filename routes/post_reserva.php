@@ -1,87 +1,63 @@
 <?php
 // routes/post_reserva.php
-// Criação de reserva via JSON (usado pelo front da Etapa 3)
-
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers.php';
 
-// Lê o corpo da requisição (JSON)
+// só aceitar POST
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    json_response(['error' => 'Método não permitido, use POST.'], 405);
+}
+
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true);
-
 if (!is_array($data)) {
     json_response(['error' => 'Payload inválido (JSON esperado).'], 400);
 }
 
-// Campos esperados
-$usuario_id          = isset($data['usuario_id']) ? (int)$data['usuario_id'] : null;
-$quarto_id           = isset($data['quarto_id']) ? (int)$data['quarto_id'] : null;
-$data_checkin        = $data['data_checkin']  ?? null;
-$data_checkout       = $data['data_checkout'] ?? null;
+$usuario_id = isset($data['usuario_id']) ? (int)$data['usuario_id'] : null;
+$quarto_id = isset($data['quarto_id']) ? (int)$data['quarto_id'] : null;
+$data_checkin = $data['data_checkin'] ?? null;
+$data_checkout = $data['data_checkout'] ?? null;
 $quantidade_hospedes = isset($data['quantidade_hospedes']) ? (int)$data['quantidade_hospedes'] : 1;
 
-// Validações básicas
-$erros = [];
+$errors = [];
+if (!$usuario_id) $errors[] = 'usuario_id obrigatório.';
+if (!$quarto_id) $errors[] = 'quarto_id obrigatório.';
+if (!$data_checkin) $errors[] = 'data_checkin obrigatória.';
+if (!$data_checkout) $errors[] = 'data_checkout obrigatória.';
+if ($data_checkin && $data_checkout && $data_checkin > $data_checkout) $errors[] = 'data_checkin maior que data_checkout.';
+if ($quantidade_hospedes < 1) $errors[] = 'quantidade_hospedes deve ser >= 1.';
 
-if (!$usuario_id) {
-    $erros[] = 'usuario_id obrigatório.';
-}
-if (!$quarto_id) {
-    $erros[] = 'quarto_id obrigatório.';
-}
-if (!$data_checkin) {
-    $erros[] = 'data_checkin obrigatória.';
-}
-if (!$data_checkout) {
-    $erros[] = 'data_checkout obrigatória.';
-}
-if ($data_checkin && $data_checkout && $data_checkin > $data_checkout) {
-    $erros[] = 'data_checkin não pode ser maior que data_checkout.';
-}
-if ($quantidade_hospedes < 1) {
-    $erros[] = 'quantidade_hospedes deve ser pelo menos 1.';
+if (!empty($errors)) {
+    json_response(['error' => 'Dados inválidos.', 'detalhes' => $errors], 422);
 }
 
-if (!empty($erros)) {
-    json_response(['error' => 'Dados inválidos.', 'detalhes' => $erros], 422);
-}
-
-// Opcional: verificar se quarto existe
 try {
-    $stmt = $pdo->prepare('SELECT id FROM quartos WHERE id = ?');
+    // verifica quarto existe e disponível (opcional: aqui só verifica existência)
+    $stmt = $pdo->prepare('SELECT id, status FROM quartos WHERE id = ?');
     $stmt->execute([$quarto_id]);
-    if (!$stmt->fetch()) {
+    $q = $stmt->fetch();
+    if (!$q) {
         json_response(['error' => 'Quarto não encontrado.'], 404);
     }
-} catch (PDOException $e) {
-    error_log($e->getMessage());
-    json_response(['error' => 'Erro ao verificar quarto.'], 500);
-}
 
-// Criar reserva
-try {
-    $sql = "INSERT INTO reservas
-        (usuario_id, quarto_id, data_checkin, data_checkout, quantidade_hospedes, status)
-        VALUES (:usuario_id, :quarto_id, :data_checkin, :data_checkout, :quantidade_hospedes, :status)";
-
+    // inserir reserva
+    $sql = "INSERT INTO reservas (usuario_id, quarto_id, data_checkin, data_checkout, quantidade_hospedes, status)
+            VALUES (:usuario_id, :quarto_id, :data_checkin, :data_checkout, :quantidade_hospedes, :status)";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
-        ':usuario_id'          => $usuario_id,
-        ':quarto_id'           => $quarto_id,
-        ':data_checkin'        => $data_checkin,
-        ':data_checkout'       => $data_checkout,
+        ':usuario_id' => $usuario_id,
+        ':quarto_id' => $quarto_id,
+        ':data_checkin' => $data_checkin,
+        ':data_checkout' => $data_checkout,
         ':quantidade_hospedes' => $quantidade_hospedes,
-        ':status'              => 'BOOKED',
+        ':status' => 'BOOKED'
     ]);
 
     $id = $pdo->lastInsertId();
-
-    json_response([
-        'message' => 'Reserva criada com sucesso.',
-        'id'      => $id,
-    ], 201);
+    json_response(['message' => 'Reserva criada com sucesso.', 'id' => $id], 201);
 
 } catch (PDOException $e) {
-    error_log($e->getMessage());
+    error_log('post_reserva error: ' . $e->getMessage());
     json_response(['error' => 'Erro ao criar reserva.'], 500);
 }

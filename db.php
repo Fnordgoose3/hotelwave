@@ -18,6 +18,9 @@ try {
     $pdo = new PDO($dsn, $user, $pass, $options);
 } catch (PDOException $e) {
     http_response_code(500);
-    echo json_encode(['error' => 'DB connection failed: ' . $e->getMessage()]);
+    // loga o erro no servidor
+    error_log($e->getMessage());
+    // resposta genérica
+    echo json_encode(['error' => 'Erro ao conectar ao banco de dados.']);
     exit;
 }
